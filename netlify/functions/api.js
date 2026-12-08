@@ -197,10 +197,12 @@ exports.handler = async (event) => {
           data = await fetchGemini(FALLBACK_MODEL, payload);
           usedModel = FALLBACK_MODEL;
         } catch (fallbackError) {
-          console.error("SAVANE fallback also unavailable:", fallbackError.message);
+          console.error("SAVANE fallback error:", fallbackError.message, "status:", fallbackError.status);
+          const first = primaryError.message || "Modèle principal indisponible.";
+          const second = fallbackError.message || "Modèle de secours indisponible.";
           throw Object.assign(
-            new Error("Les serveurs Gemini sont momentanément surchargés sur les deux modèles. Attends un peu puis réessaie. Ce problème vient de Google, pas de ton téléphone."),
-            { status: 503 }
+            new Error("Échec des deux modèles. Principal : " + first + " | Secours : " + second),
+            { status: fallbackError.status || primaryError.status || 503 }
           );
         }
       }
