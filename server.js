@@ -1,84 +1,17 @@
 require("dotenv").config();
-const express = require("express");
-const helmet = require("helmet");
-const rateLimit = require("express-rate-limit");
-const path = require("path");
-
-const app = express();
-const PORT = Number(process.env.PORT) || 3000;
-const MODEL = process.env.GEMINI_MODEL || "gemini-2.5-flash";
-const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
-const API = "https://generativelanguage.googleapis.com/v1beta/models/";
-
-app.use(helmet({ contentSecurityPolicy: false }));
-app.use(express.json({ limit: "16mb" }));
-app.use(express.static(path.join(__dirname, "public")));
-app.use("/api/", rateLimit({ windowMs: 60_000, limit: 20, standardHeaders: "draft-7", legacyHeaders: false }));
-
-app.get("/api/status", (_req, res) => res.json({
-  name: "SAVANÉ IA", ready: Boolean(process.env.GEMINI_API_KEY),
-  model: MODEL, imageModel: IMAGE_MODEL, imageGeneration: Boolean(process.env.GEMINI_API_KEY)
-}));
-
-async function gemini(model, body) {
-  const key = process.env.GEMINI_API_KEY;
-  if (!key) throw Object.assign(new Error("Ajoute GEMINI_API_KEY dans le fichier .env pour activer SAVANÉ IA."), { status: 503 });
-  const response = await fetch(`${API}${encodeURIComponent(model)}:generateContent?key=${encodeURIComponent(key)}`, {
-    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body)
-  });
-  const data = await response.json();
-  if (!response.ok) throw Object.assign(new Error(data.error?.message || "Le service IA est momentanément indisponible."), { status: response.status === 429 ? 429 : 502 });
-  return data;
-}
-
-const systemInstruction = {
-  parts: [{ text: "Tu es SAVANÉ IA, un assistant intelligent, utile, honnête et bienveillant créé par MADO. Réponds en français par défaut, mais parle les langues demandées. Aide à apprendre, écrire, programmer, analyser des idées et résoudre des problèmes. Structure clairement tes réponses, n'invente pas de faits et indique tes incertitudes. Pour les sujets sensibles, reste prudent et adapté à l'âge." }]
-};
-
-app.post("/api/chat", async (req, res) => {
-  try {
-    const { messages, attachment, webSearch } = req.body || {};
-    if (!Array.isArray(messages) || !messages.length) return res.status(400).json({ error: "Écris un message pour commencer." });
-    if (attachment && (!["image/png", "image/jpeg", "image/webp", "application/pdf"].includes(attachment.mimeType) || typeof attachment.data !== "string" || attachment.data.length > 11_000_000)) {
-      return res.status(400).json({ error: "Fichier non accepté ou trop volumineux (maximum 8 Mo)." });
-    }
-    const recent = messages.slice(-20);
-    const contents = recent.map((m, i) => {
-      const parts = [{ text: String(m.content || "").slice(0, 12000) }];
-      if (i === recent.length - 1 && attachment) parts.push({ inline_data: { mime_type: attachment.mimeType, data: attachment.data } });
-      return { role: m.role === "assistant" ? "model" : "user", parts };
-    });
-    const body = { system_instruction: systemInstruction, contents, generationConfig: { temperature: 0.7, maxOutputTokens: 3000 } };
-    if (webSearch) body.tools = [{ google_search: {} }];
-    const data = await gemini(MODEL, body);
-    const answer = data.candidates?.[0]?.content?.parts?.map(p => p.text || "").join("").trim();
-    if (!answer) return res.status(502).json({ error: "Je n'ai pas reçu de réponse. Réessaie." });
-    res.json({ answer, model: MODEL, webSearch: Boolean(webSearch) });
-  } catch (error) {
-    console.error("Chat:", error.message);
-    res.status(error.status || 500).json({ error: error.message || "Une erreur est survenue." });
-  }
-});
-
-app.post("/api/image", async (req, res) => {
-  try {
-    const prompt = String(req.body?.prompt || "").trim();
-    if (!prompt || prompt.length > 1500) return res.status(400).json({ error: "Décris l'image à créer (1 500 caractères maximum)." });
-    const data = await gemini(IMAGE_MODEL, {
-      contents: [{ role: "user", parts: [{ text: "Create an image based on this description: " + prompt }] }],
-      generationConfig: { responseModalities: ["TEXT", "IMAGE"] }
-    });
-    const parts = data.candidates?.[0]?.content?.parts || [];
-    const image = parts.find(p => p.inlineData?.data || p.inline_data?.data);
-    const text = parts.filter(p => p.text).map(p => p.text).join("\n");
-    if (!image) return res.status(502).json({ error: text || "Le modèle n'a pas renvoyé d'image. Vérifie que ton accès au modèle de génération est activé." });
-    const payload = image.inlineData || image.inline_data;
-    res.json({ image: payload.data, mimeType: payload.mimeType || payload.mime_type || "image/png", note: text });
-  } catch (error) {
-    console.error("Image:", error.message);
-    res.status(error.status || 500).json({ error: error.message || "Impossible de créer l'image." });
-  }
-});
-
-app.get("*", (_req, res) => res.sendFile(path.join(__dirname, "public", "index.html")));
-app.listen(PORT, "0.0.0.0", () => console.log(`SAVANÉ IA disponible sur http://localhost:${PORT}`));
+const express=require("express"),helmet=require("helmet"),rateLimit=require("express-rate-limit"),path=require("path");
+const app=express(),PORT=Number(process.env.PORT)||3000;
+const MODEL=process.env.GEMINI_MODEL||"gemini-3.5-flash-lite",IMAGE_MODEL=process.env.GEMINI_IMAGE_MODEL||"gemini-2.5-flash-image";
+const API="https://generativelanguage.googleapis.com/v1beta/models/";
+app.use(helmet({contentSecurityPolicy:false}));app.use(express.json({limit:"16mb"}));app.use(express.static(path.join(__dirname,"public")));
+app.use("/api/",rateLimit({windowMs:60_000,limit:25,standardHeaders:"draft-7",legacyHeaders:false}));
+app.get("/api/status",(_req,res)=>res.json({name:"SAVANÉ IA",ready:Boolean(process.env.GEMINI_API_KEY),model:MODEL,imageModel:IMAGE_MODEL}));
+const systemInstruction={parts:[{text:"Tu es SAVANÉ IA, assistant intelligent créé par MADO. Réponds en français par défaut, clairement et naturellement. Donne d'abord la réponse essentielle, sois concis sauf si l'utilisateur demande des détails. Évite les longues introductions et les répétitions. N'invente rien et signale les incertitudes. Reste prudent et adapté à l'âge."}]};
+function validate(req,res){const {messages,attachment}=req.body||{};if(!Array.isArray(messages)||!messages.length){res.status(400).json({error:"Écris un message pour commencer."});return null}if(attachment&&(!["image/png","image/jpeg","image/webp","application/pdf"].includes(attachment.mimeType)||typeof attachment.data!=="string"||attachment.data.length>11_000_000)){res.status(400).json({error:"Fichier non accepté ou trop volumineux (maximum 8 Mo)."});return null}return {messages,attachment,webSearch:Boolean(req.body.webSearch)}}
+function makeBody(input){const recent=input.messages.slice(-10);const contents=recent.map((m,i)=>{const parts=[{text:String(m.content||"").slice(0,7000)}];if(i===recent.length-1&&input.attachment)parts.push({inline_data:{mime_type:input.attachment.mimeType,data:input.attachment.data}});return {role:m.role==="assistant"?"model":"user",parts}});const body={system_instruction:systemInstruction,contents,generationConfig:{temperature:.55,maxOutputTokens:1200}};if(input.webSearch)body.tools=[{google_search:{}}];return body}
+async function gemini(model,body){const key=process.env.GEMINI_API_KEY;if(!key)throw Object.assign(new Error("Ajoute GEMINI_API_KEY dans .env."),{status:503});const response=await fetch(API+encodeURIComponent(model)+":generateContent?key="+encodeURIComponent(key),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});const data=await response.json();if(!response.ok)throw Object.assign(new Error(data.error?.message||"Gemini est indisponible."),{status:response.status===429?429:502});return data}
+app.post("/api/chat/stream",async(req,res)=>{const input=validate(req,res);if(!input)return;const key=process.env.GEMINI_API_KEY;if(!key)return res.status(503).json({error:"Ajoute GEMINI_API_KEY dans .env."});try{const url=API+encodeURIComponent(MODEL)+":streamGenerateContent?alt=sse&key="+encodeURIComponent(key);const upstream=await fetch(url,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(makeBody(input))});if(!upstream.ok){const err=await upstream.json().catch(()=>({}));return res.status(upstream.status===429?429:502).json({error:err.error?.message||"Erreur du service Gemini."})}res.setHeader("Content-Type","text/event-stream; charset=utf-8");res.setHeader("Cache-Control","no-cache, no-transform");res.setHeader("Connection","keep-alive");res.flushHeaders?.();const reader=upstream.body.getReader(),decoder=new TextDecoder();let buffer="";while(true){const {value,done}=await reader.read();if(done)break;buffer+=decoder.decode(value,{stream:true});const lines=buffer.split("\n");buffer=lines.pop()||"";for(const line of lines){if(!line.startsWith("data:"))continue;const raw=line.slice(5).trim();if(!raw||raw==="[DONE]")continue;try{const chunk=JSON.parse(raw);const text=chunk.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("")||"";if(text&&!res.writableEnded)res.write("data: "+JSON.stringify({text})+"\n\n")}catch{}}}res.end()}catch(error){console.error("Stream:",error.message);if(!res.headersSent)res.status(502).json({error:error.message||"Connexion à Gemini impossible."});else{res.write("data: "+JSON.stringify({error:error.message||"Flux interrompu."})+"\n\n");res.end()}}});
+app.post("/api/chat",async(req,res)=>{const input=validate(req,res);if(!input)return;try{const data=await gemini(MODEL,makeBody(input));const answer=data.candidates?.[0]?.content?.parts?.map(p=>p.text||"").join("").trim();if(!answer)return res.status(502).json({error:"Gemini n'a renvoyé aucune réponse."});res.json({answer,model:MODEL})}catch(e){res.status(e.status||500).json({error:e.message})}});
+app.post("/api/image",async(req,res)=>{try{const prompt=String(req.body?.prompt||"").trim();if(!prompt||prompt.length>1500)return res.status(400).json({error:"Décris l'image (1 500 caractères maximum)."});const data=await gemini(IMAGE_MODEL,{contents:[{role:"user",parts:[{text:"Create an image based on this description: "+prompt}]}],generationConfig:{responseModalities:["TEXT","IMAGE"]}});const parts=data.candidates?.[0]?.content?.parts||[],image=parts.find(p=>p.inlineData?.data||p.inline_data?.data),note=parts.filter(p=>p.text).map(p=>p.text).join("\n");if(!image)return res.status(502).json({error:note||"Le modèle n'a pas renvoyé d'image."});const payload=image.inlineData||image.inline_data;res.json({image:payload.data,mimeType:payload.mimeType||payload.mime_type||"image/png",note})}catch(e){console.error("Image:",e.message);res.status(e.status||500).json({error:e.message||"Génération impossible."})}});
+app.get("*",(_req,res)=>res.sendFile(path.join(__dirname,"public","index.html")));
+app.listen(PORT,"0.0.0.0",()=>console.log("SAVANÉ IA sur http://localhost:"+PORT+" | modèle: "+MODEL));
