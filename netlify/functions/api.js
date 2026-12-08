@@ -1,6 +1,7 @@
 const API = "https://generativelanguage.googleapis.com/v1beta/models/";
 const MODEL = process.env.GEMINI_MODEL || "gemini-3.5-flash-lite";
 const IMAGE_MODEL = process.env.GEMINI_IMAGE_MODEL || "gemini-2.5-flash-image";
+const FALLBACK_MODEL = process.env.GEMINI_FALLBACK_MODEL || "gemini-3.8-flash";
 
 function reply(statusCode, data) {
   return {
@@ -83,7 +84,7 @@ async function fetchGemini(model, payload) {
     if (response.status === 429) message = "Quota Gemini atteint ou trop de demandes. Vérifie les quotas de ta clé API.";
     if (response.status === 401 || response.status === 403) message = "Clé Gemini refusée ou API non autorisée. Vérifie la clé dans Google AI Studio.";
     if (response.status === 404) message = "Le modèle Gemini configuré n'est pas disponible pour cette clé : " + model;
-    throw Object.assign(new Error(message), { status: response.status === 429 ? 429 : 502 });
+    throw Object.assign(new Error(message), { status: response.status });
   }
   return data;
 }
@@ -144,6 +145,7 @@ exports.handler = async (event) => {
       name: "SAVANÉ IA",
       ready: Boolean(process.env.GEMINI_API_KEY),
       model: MODEL,
+      fallbackModel: FALLBACK_MODEL,
       imageModel: IMAGE_MODEL
     });
   }
@@ -175,11 +177,34 @@ exports.handler = async (event) => {
     }
 
     try {
-      const data = await fetchGemini(MODEL, makeChatPayload({
+      const payload = makeChatPayload({
         messages,
         attachment,
         webSearch: Boolean(input.webSearch)
-      }));
+      });
+
+      let data;
+      let usedModel = MODEL;
+      try {
+        data = await fetchGemini(MODEL, payload);
+      } catch (primaryError) {
+        // En cas de surcharge Google (429/503), tenter une seule fois un second modèle.
+        if (![429, 503].includes(primaryError.status) || FALLBACK_MODEL === MODEL) {
+          throw primaryError;
+        }
+        console.warn("SAVANE primary model busy; trying fallback:", FALLBACK_MODEL);
+        try {
+          data = await fetchGemini(FALLBACK_MODEL, payload);
+          usedModel = FALLBACK_MODEL;
+        } catch (fallbackError) {
+          console.error("SAVANE fallback also unavailable:", fallbackError.message);
+          throw Object.assign(
+            new Error("Les serveurs Gemini sont momentanément surchargés sur les deux modèles. Attends un peu puis réessaie. Ce problème vient de Google, pas de ton téléphone."),
+            { status: 503 }
+          );
+        }
+      }
+
       const answer = data.candidates?.[0]?.content?.parts
         ?.map(part => part.text || "")
         .join("")
@@ -193,7 +218,7 @@ exports.handler = async (event) => {
             : "Gemini n'a renvoyé aucun texte. Réessaie avec une question reformulée."
         });
       }
-      return reply(200, { answer, model: MODEL });
+      return reply(200, { answer, model: usedModel });
     } catch (error) {
       console.error("SAVANE chat error:", error.message);
       return reply(error.status || 502, { error: error.message || "Erreur inconnue avec Gemini." });
