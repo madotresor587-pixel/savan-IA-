@@ -1,19 +1,19 @@
 # ✦ SAVANÉ IA
 
-**SAVANÉ IA** est un assistant intelligent créé par **MADO**. Cette première version propose une interface de discussion moderne, un assistant multilingue propulsé par Gemini, l'historique local des conversations et l'analyse d'images.
+**SAVANÉ IA** est un assistant intelligent créé par **MADO**, avec une interface adaptée au téléphone et à l'ordinateur.
 
-## Fonctionnalités
+## Fonctionnalités disponibles
 
-- Chat IA en français et dans plusieurs langues.
-- Aide à l'apprentissage, à la rédaction, aux idées et à la programmation.
-- Analyse d'images PNG, JPG et WEBP.
-- Historique des conversations enregistré dans le navigateur.
-- Interface responsive mobile/ordinateur.
-- Thème sombre et clair.
-- Clé API conservée côté serveur (jamais dans le navigateur).
-- Limitation de débit sur l'API.
+- Assistant conversationnel multilingue propulsé par Gemini.
+- Analyse de photos et de documents PDF (jusqu'à 8 Mo).
+- Recherche Web avec l'outil Google Search de Gemini (activation par le bouton « Recherche web »).
+- Génération d'images via un modèle Gemini compatible.
+- Dictée vocale via la reconnaissance vocale du navigateur.
+- Lecture vocale des réponses via la synthèse vocale du navigateur.
+- Historique local, thème sombre/clair et interface responsive.
+- Clé API conservée côté serveur et limitation de débit.
 
-## Lancer dans Termux ou sur un ordinateur
+## Installation (Termux / ordinateur)
 
 Prérequis : Node.js 20 ou supérieur.
 
@@ -24,21 +24,26 @@ npm install
 cp .env.example .env
 ```
 
-Ouvre le fichier `.env` et ajoute ta clé API Gemini dans `GEMINI_API_KEY`, puis lance :
+Ajoute ta clé API dans le fichier `.env`, puis démarre :
 
 ```bash
 npm start
 ```
 
-Ouvre ensuite **http://localhost:3000** dans ton navigateur.
+Ouvre **http://localhost:3000**.
 
 ## Configuration
 
-- `GEMINI_API_KEY` : clé API Gemini requise.
-- `GEMINI_MODEL` : modèle Gemini (par défaut `gemini-2.5-flash`).
-- `PORT` : port HTTP (par défaut `3000`).
+- `GEMINI_API_KEY` : clé API Gemini obligatoire.
+- `GEMINI_MODEL` : modèle conversationnel (défaut : `gemini-2.5-flash`).
+- `GEMINI_IMAGE_MODEL` : modèle de génération d'images (défaut : `gemini-2.5-flash-image`).
+- `PORT` : port du serveur (défaut : `3000`).
 
-Ne publie jamais ton fichier `.env` ou ta clé API. Le fichier `.env.example` ne contient aucun secret.
+La disponibilité et la facturation des modèles dépendent du compte Google AI utilisé. La dictée vocale dépend du navigateur et de ses permissions. Aucun compte utilisateur ni synchronisation cloud n'est encore intégré ; l'historique reste dans le navigateur.
+
+## Sécurité
+
+Ne partage jamais ton fichier `.env` ni ta clé API. Le fichier `.env.example` ne contient aucun secret. Pour une mise en production publique, ajoute une authentification, une politique de confidentialité et des limites d'utilisation adaptées.
 
 ## Structure
 
@@ -55,10 +60,6 @@ savan-IA-/
 └── README.md
 ```
 
-## À propos
-
-Nom : **SAVANÉ IA**  
-Créateur : **MADO**  
-Version : **1.0.0**
-
-Cette version est une base fonctionnelle extensible. La génération d'images, la voix, les comptes utilisateurs et l'application Android APK nécessitent des intégrations et étapes supplémentaires.
+**Nom :** SAVANÉ IA  
+**Créateur :** MADO  
+**Version :** 1.1.0
